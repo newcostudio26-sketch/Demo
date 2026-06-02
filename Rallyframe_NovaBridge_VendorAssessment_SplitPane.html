@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rallyframe — NovaBridge Vendor Assessment</title>
+
+<!--
+================================================================================
+NOTES FROM CAL (originating Claude instance) TO CAL (Vercel/v0 instance)
+================================================================================
+
+PROJECT CONTEXT
+
+This is the Rallyframe NovaBridge IT Vendor deliverable — the FOURTH assessment
+type in the demo set. The first is BradCorp (partner-payments, BUY-vs-BUILD).
+The second is SeriousCorp (coding-agent, VENDOR-vs-VENDOR). The third is Labs
+(Snowflake vs Databricks, ExoLib-only). This one is a VENDOR-COMMISSIONED CGM:
+an IT vendor (NovaBridge) using Rallyframe to assess their own offering before
+presenting it to a prospect (BradCorp).
+
+WHAT THIS HANDOFF IS ASKING YOU TO DO ON VERCEL
+
+1. PRESERVE BRADCORP, SERIOUSCORP, AND LABS AS-IS.
+
+2. ADD NOVABRIDGE AS A NEW TOP-LEVEL TAB. Tab text:
+   "NovaBridge" with engagement ID "VND-NOVABRIDGE-BRADCORP-20260601"
+   and a small VENDOR-COMMISSIONED badge (same mechanic as Labs badge).
+
+3. UX CONSISTENCY. Same split-pane layout, same right-pane drill mechanic,
+   same card system, same breadcrumb, same CTA wiring. Color pair:
+     --nb-color: #7C3AED  (NovaBridge purple — vendor private signals)
+     --nb-accent: #059669 (prospect environment — EntEco green)
+   Add as CSS vars alongside existing color pairs.
+
+4. VENDOR-COMMISSIONED BADGE. The tab's app-header should include a badge
+   reading "VENDOR-COMMISSIONED — IT Vendor Assessment" in purple. This
+   is a different assessment TYPE (vendor is the buyer, prospect is the
+   subject) and the badge makes that visually clear.
+
+5. NODE DATA. The NODES_NOVABRIDGE constant below is the complete node graph.
+   Same structure as NODES_LABS. Same renderRightPane() function.
+
+6. NEW NODE KINDS. Two new kinds not in existing tabs:
+     leaf_vendor_private  — NovaBridge private signals (purple fill #E8D5F5)
+     leaf_enteco          — BradCorp enterprise signals (green fill #D5F5D5)
+   Add these to the kind-to-fill mapping alongside existing kinds.
+
+7. OFFERING TELEMETRY SECTION. The left pane includes an "Offering Telemetry"
+   section at the bottom with population-level findings. This is NOT
+   drill-through (no right-pane nodes). It is a standalone narrative section
+   showing what the vendor would see at scale. Include the mock charts inline.
+
+HARD CONSTRAINTS — CARRY THESE FORWARD
+
+Same 7 constraints as Labs handoff:
+1. No L0/L1/L2/L3 nomenclature in client-facing left pane.
+2. Real subsystem names: Pitchman, Doorman, Canonizer.
+3. Math named plainly: Weibull, PRA fault tree, lifecycle cost integration.
+4. Every load-bearing claim has a CTA.
+5. Empty state on right pane initially.
+6. This assessment uses THREE signal pools (private vendor + public ExoLib +
+   prospect EntEco). The right-pane leaves are color-coded by pool.
+7. Provenance label VENDOR-COMMISSIONED visible throughout.
+
+================================================================================
+-->
+
+<style>
+  :root {
+    --navy: #1F3A5F;
+    --navy-soft: #2A4A6F;
+    --dark-gray: #3A3A3A;
+    --mid-gray: #666666;
+    --light-gray: #999999;
+    --pale-bg: #F4F6FA;
+    --finding-fill: #DCE3F0;
+    --operator-fill: #F4F6FA;
+    --border: #CCCCCC;
+    --hover-shadow: 0 4px 12px rgba(31, 58, 95, 0.15);
+    --cta-fill: #FFFFFF;
+    --cta-border: #1F3A5F;
+    --orange: #E87722;
+    --nb-color: #7C3AED;
+    --nb-accent: #059669;
+    --pvs-fill: #F3E8FF;
+    --exo-fill: #DBEAFE;
+    --ent-fill: #D1FAE5;
+    --critical-fill: #FEE2E2;
+    --high-fill: #FFF7ED;
+    --moderate-fill: #FEF9C3;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background: #FAFAFA; color: var(--dark-gray); line-height: 1.55; min-height: 100vh; }
+
+  .app { display: grid; grid-template-columns: 1fr 420px; min-height: 100vh; }
+  .pane { overflow-y: auto; max-height: 100vh; }
+  .pane-left { padding: 32px 36px; border-right: 1px solid var(--border); background: #FFFFFF; }
+  .pane-right { padding: 24px 20px; background: var(--pale-bg); }
+
+  .vendor-badge { display: inline-block; padding: 3px 10px; background: var(--nb-color); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; border-radius: 3px; margin-bottom: 6px; }
+  .logo { font-weight: 800; font-size: 18px; letter-spacing: 0.15em; color: var(--navy); margin-bottom: 4px; }
+  h1 { font-size: 20px; font-weight: 700; color: var(--navy); margin-top: 8px; line-height: 1.35; }
+  .subtitle { font-size: 13px; color: var(--mid-gray); margin-top: 6px; line-height: 1.5; }
+  .meta { font-size: 11px; color: var(--light-gray); margin-top: 8px; padding-bottom: 16px; border-bottom: 2px solid var(--nb-color); }
+  .subhead { font-size: 14px; font-weight: 700; color: var(--navy); margin: 28px 0 10px; padding-bottom: 4px; border-bottom: 1px solid #E0E0E0; }
+  p { font-size: 13.5px; margin-bottom: 12px; line-height: 1.6; }
+
+  .sow-block { background: var(--pale-bg); padding: 18px 22px; border-radius: 6px; margin: 20px 0; border-left: 4px solid var(--nb-color); }
+  .sow-block p { font-size: 13px; margin-bottom: 8px; }
+  .sow-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--nb-color); margin-bottom: 8px; }
+
+  .delta-card { background: #fff; border: 1px solid #E4E8EE; border-radius: 6px; padding: 14px 18px; margin-bottom: 12px; border-left: 4px solid var(--nb-color); }
+  .delta-card.critical { border-left-color: #DC2626; }
+  .delta-card.high { border-left-color: var(--orange); }
+  .delta-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .delta-label.critical { color: #DC2626; }
+  .delta-label.high { color: var(--orange); }
+  .delta-headline { font-size: 13px; font-weight: 600; color: var(--dark-gray); margin-bottom: 4px; }
+  .delta-detail { font-size: 12px; color: var(--mid-gray); line-height: 1.5; }
+
+  .key-findings { margin: 24px 0; }
+  .key-findings-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--navy); margin-bottom: 12px; }
+  .kf-item { display: flex; gap: 12px; margin-bottom: 14px; padding: 12px 14px; background: #fff; border: 1px solid #E4E8EE; border-radius: 6px; cursor: pointer; }
+  .kf-item:hover { border-color: var(--navy); box-shadow: var(--hover-shadow); }
+  .kf-item.critical { border-left: 4px solid #DC2626; }
+  .kf-item.high { border-left: 4px solid var(--orange); }
+  .kf-item.moderate { border-left: 4px solid #D97706; }
+  .kf-num { min-width: 26px; height: 26px; background: var(--navy); color: #fff; font-size: 12px; font-weight: 700; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+  .kf-headline { font-size: 13px; font-weight: 600; color: var(--dark-gray); margin-bottom: 4px; line-height: 1.45; }
+  .kf-expansion { font-size: 12px; color: var(--mid-gray); line-height: 1.5; }
+
+  .cta { display: inline-block; padding: 6px 14px; border: 1px solid var(--cta-border); border-radius: 4px; background: var(--cta-fill); color: var(--navy); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; margin: 4px 4px 4px 0; }
+  .cta:hover { background: var(--navy); color: #fff; }
+  .cta.cta-active { background: var(--navy); color: #fff; border-left: 3px solid var(--orange); }
+
+  .telemetry-section { background: linear-gradient(180deg, #FAFBFF 0%, #F4F6FA 100%); border: 2px solid var(--nb-color); border-radius: 8px; padding: 24px; margin: 28px 0; }
+  .telemetry-badge { display: inline-block; padding: 3px 10px; background: var(--nb-color); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; border-radius: 3px; margin-bottom: 12px; }
+  .telemetry-title { font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 8px; }
+  .telemetry-stat { display: inline-block; background: #fff; border: 1px solid #E4E8EE; border-radius: 6px; padding: 12px 16px; margin: 6px 8px 6px 0; min-width: 140px; }
+  .telemetry-stat-value { font-size: 22px; font-weight: 700; color: var(--navy); }
+  .telemetry-stat-label { font-size: 11px; color: var(--mid-gray); margin-top: 2px; }
+  .telemetry-insight { background: #fff; border: 1px solid #E4E8EE; border-radius: 6px; padding: 14px 18px; margin: 10px 0; }
+  .telemetry-insight-label { font-size: 10px; font-weight: 700; color: var(--nb-color); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .telemetry-insight-text { font-size: 12.5px; color: var(--dark-gray); line-height: 1.55; }
+
+  .impact-card { background: linear-gradient(180deg, var(--pale-bg) 0%, #FAFAFA 100%); border: 2px solid var(--navy); border-radius: 8px; padding: 18px 22px; margin: 18px 0; }
+  .ic-tag { display: inline-block; padding: 3px 8px; background: var(--navy); color: #fff; border-radius: 3px; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .ic-headline { font-size: 14px; font-weight: 600; color: var(--navy); margin-bottom: 8px; line-height: 1.4; }
+  .ic-body { font-size: 12px; color: var(--dark-gray); line-height: 1.55; margin-bottom: 10px; }
+
+  .source-note { font-size: 10px; color: var(--light-gray); font-style: italic; margin-top: 4px; }
+
+  /* Right pane */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--mid-gray); }
+  .empty-state-icon { font-size: 40px; margin-bottom: 16px; opacity: 0.4; }
+  .empty-state-text { font-size: 13px; line-height: 1.6; max-width: 300px; margin: 0 auto; }
+  .right-card { background: #fff; border: 1px solid #E4E8EE; border-radius: 8px; padding: 16px 18px; margin-bottom: 14px; }
+  .right-card-kind { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--light-gray); margin-bottom: 4px; }
+  .right-card-name { font-size: 15px; font-weight: 600; color: var(--navy); margin-bottom: 6px; }
+  .right-card-summary { font-size: 12px; color: var(--mid-gray); line-height: 1.5; margin-bottom: 10px; }
+  .right-card-finding { font-size: 12.5px; color: var(--dark-gray); line-height: 1.55; padding: 10px 14px; background: var(--finding-fill); border-radius: 4px; margin-bottom: 10px; }
+  .right-field { display: flex; gap: 8px; font-size: 11px; margin-bottom: 6px; line-height: 1.5; }
+  .right-field-label { color: var(--light-gray); min-width: 110px; flex-shrink: 0; font-weight: 600; }
+  .right-field-value { color: var(--dark-gray); }
+  .right-dep { display: inline-block; padding: 4px 10px; margin: 3px 4px 3px 0; background: var(--pale-bg); border: 1px solid var(--border); border-radius: 4px; font-size: 11px; color: var(--navy); cursor: pointer; transition: all 0.15s; }
+  .right-dep:hover { background: var(--navy); color: #fff; }
+  .right-eoc { font-size: 11px; color: var(--light-gray); font-style: italic; padding: 10px 14px; background: #F9F9F6; border-radius: 4px; margin-top: 10px; }
+  .right-breadcrumb { font-size: 11px; color: var(--light-gray); margin-bottom: 14px; }
+  .right-breadcrumb span { cursor: pointer; }
+  .right-breadcrumb span:hover { color: var(--navy); text-decoration: underline; }
+  .right-back { display: inline-block; padding: 4px 10px; background: var(--pale-bg); border: 1px solid var(--border); border-radius: 4px; font-size: 11px; color: var(--navy); cursor: pointer; margin-bottom: 12px; }
+  .right-back:hover { background: var(--navy); color: #fff; }
+
+  .kind-pvs { border-left: 4px solid var(--nb-color); }
+  .kind-exo { border-left: 4px solid #3B82F6; }
+  .kind-ent { border-left: 4px solid var(--nb-accent); }
+  .kind-finding { border-left: 4px solid #DC2626; }
+  .kind-projection { border-left: 4px solid var(--orange); }
+  .kind-operator { border-left: 4px solid #D97706; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ===== LEFT PANE ===== -->
+<div class="pane pane-left">
+  <div class="vendor-badge">Vendor-Commissioned — IT Vendor Assessment</div>
+  <div class="logo">RALLYFRAME</div>
+  <h1>NovaBridge Agentic DataOps<br>Consequence Assessment for BradCorp</h1>
+  <p class="subtitle">What happens if NovaBridge deploys Agentic DataOps into BradCorp's environment. Projected over 24 months. Commissioned by NovaBridge Data Inc.</p>
+  <div class="meta">Engagement VND-NOVABRIDGE-BRADCORP-20260601 &nbsp;|&nbsp; 24-month horizon &nbsp;|&nbsp; Provenance: VENDOR-COMMISSIONED &nbsp;|&nbsp; Three signal pools: vendor private + ExoLib + prospect EntEco</div>
+
+  <div class="sow-block">
+    <div class="sow-label">What NovaBridge Asked</div>
+    <p>"Assess the consequence of deploying our Agentic DataOps offering into BradCorp, an existing DataFlow customer. BradCorp is a $612M manufacturer in Grand Rapids. We want to extend our relationship from DataFlow ($85K/yr) to DataFlow + Agentic DataOps ($230K/yr). Our SE has proposed a reference architecture targeting BradCorp's SAP-payments pipeline."</p>
+    <p class="source-note">NovaBridge VP Sales Enablement, intake submission, June 2026</p>
+  </div>
+
+  <div class="subhead">What You Know vs. What We Found</div>
+  <p>NovaBridge's customer success system classifies BradCorp as a "healthy account." Product usage is steady. No support escalations. The SE proposes an 8-week deployment with no additional headcount. The consequence model tells a different story.</p>
+  <p>NovaBridge has full confidence on <strong>5% of the prospect signals</strong> that determine whether this deployment succeeds. Your infrastructure data is solid. Everything else is partial, stale, or absent. The three highest-consequence signals in the assessment are signals NovaBridge does not have.</p>
+  <span class="cta" onclick="drillTo('claim_vs_reality')">Explore Claim vs. Reality Delta ›</span>
+
+  <div class="delta-card critical">
+    <div class="delta-label critical">CRITICAL DELTA — Deployment Timeline</div>
+    <div class="delta-headline">SE claims 8 weeks. Computed: 18-22 weeks.</div>
+    <div class="delta-detail">BradCorp's SAP-payments pipeline is undocumented. Your own production data shows 7.1-week average activation for undocumented pipelines, vs. the 2-week claim. BradCorp's environment is worse than your average undocumented case.</div>
+  </div>
+
+  <div class="delta-card critical">
+    <div class="delta-label critical">CRITICAL DELTA — Training Data Stability</div>
+    <div class="delta-headline">SE assumes stable data architecture. PayStream AG exits Q3 2026.</div>
+    <div class="delta-detail">BradCorp's payments vendor is leaving. This changes the data architecture your agent will train on. Training data collected now will be invalidated within months. NovaBridge does not know about this.</div>
+    <span class="cta" onclick="drillTo('bradcorp_paystream')">Explore PayStream Signal ›</span>
+  </div>
+
+  <div class="delta-card high">
+    <div class="delta-label high">HIGH DELTA — Total Cost</div>
+    <div class="delta-headline">SE implies $460K over 24 months. Computed: $720K-$1.08M.</div>
+    <div class="delta-detail">Integration labor, probable remediation (40% escalation rate for undocumented pipelines), and agent retraining post-PayStream exit account for the gap.</div>
+    <span class="cta" onclick="drillTo('ownership_burden_projection')">Explore Cost Projection ›</span>
+  </div>
+
+  <div class="subhead">Cross-Signal Findings</div>
+  <p>Each finding below requires signals from at least two of the three pools (vendor private, public ExoLib, prospect environment). No finding could be produced by NovaBridge alone, by BradCorp alone, or by public data alone.</p>
+
+  <div class="key-findings">
+    <div class="key-findings-label">Six Findings</div>
+
+    <div class="kf-item critical" onclick="drillTo('finding_F1')">
+      <div class="kf-num">1</div>
+      <div><div class="kf-headline">Agent training vs. PayStream exit temporal collision</div>
+      <div class="kf-expansion">The deployment timeline places agent training completion at approximately the same time the underlying data architecture changes. Neither party sees this alone.</div></div>
+    </div>
+
+    <div class="kf-item critical" onclick="drillTo('finding_F2')">
+      <div class="kf-num">2</div>
+      <div><div class="kf-headline">Team capability gap vs. product operational requirements</div>
+      <div class="kf-expansion">Your own production data shows 55% escalation in zero-AI-experience teams. BradCorp is exactly that profile. The managed services tier they need does not exist.</div></div>
+    </div>
+
+    <div class="kf-item high" onclick="drillTo('finding_F3')">
+      <div class="kf-num">3</div>
+      <div><div class="kf-headline">Dual governance absence on payments AI</div>
+      <div class="kf-expansion">Neither NovaBridge nor BradCorp has AI governance. PCI-DSS Level 2 data processed by AI without model card, bias testing, or CISO oversight.</div></div>
+    </div>
+
+    <div class="kf-item high" onclick="drillTo('finding_F4')">
+      <div class="kf-num">4</div>
+      <div><div class="kf-headline">Undocumented pipeline vs. agent trainability</div>
+      <div class="kf-expansion">The agent cannot learn from a system that is not observable. BradCorp's target pipeline is undocumented with sole knowledge held by one engineer.</div></div>
+    </div>
+
+    <div class="kf-item moderate" onclick="drillTo('finding_F5')">
+      <div class="kf-num">5</div>
+      <div><div class="kf-headline">FDE saturation vs. onboarding complexity</div>
+      <div class="kf-expansion">BradCorp fills your last North America FDE slot. Their environment requires more support than standard. Sales pressure makes extended coverage unlikely.</div></div>
+    </div>
+
+    <div class="kf-item moderate" onclick="drillTo('finding_F6')">
+      <div class="kf-num">6</div>
+      <div><div class="kf-headline">Vendor trajectory vs. product dependency</div>
+      <div class="kf-expansion">BradCorp would increase NovaBridge dependency from $85K to $230K/yr on a 4-month-old product at a vendor with 3 years of declining growth.</div></div>
+    </div>
+  </div>
+
+  <div class="subhead">Consequence Projections</div>
+
+  <div class="impact-card">
+    <div class="ic-tag">Ownership Burden — 24-Month Projection</div>
+    <div class="ic-headline">$720K-$1.08M total ownership burden (1.6-2.3x the SE's implied cost)</div>
+    <div class="ic-body">License ($460K) + infrastructure ($70-110K) + integration labor ($85-130K) + probable remediation ($45-80K) + agent retraining post-PayStream exit ($60-110K). Dominant driver: integration labor and remediation from undocumented pipeline + team capability gap.</div>
+    <span class="cta" onclick="drillTo('ownership_burden_projection')">Explore Cost Projection ›</span>
+  </div>
+
+  <div class="impact-card">
+    <div class="ic-tag">Capability Half-Life</div>
+    <div class="ic-headline">50% probability of material challenge within 11-15 months</div>
+    <div class="ic-body">Weibull survival: S(24) = 0.12-0.22. Category volatility (2 paradigm shifts in 12 months), NovaBridge model update cycle (every 4 months with 3.5-week gaps), and BradCorp's inability to independently absorb breaking changes compound the decay.</div>
+    <span class="cta" onclick="drillTo('capability_halflife_projection')">Explore Survival Curve ›</span>
+  </div>
+
+  <div class="impact-card">
+    <div class="ic-tag">Product Risk — Value Delivery Probability</div>
+    <div class="ic-headline">10-18% probability of successful value delivery at 24 months</div>
+    <div class="ic-body">Five correlated failure modes. FM1 technical delivery (0.40-0.55) is dominant: undocumented pipeline + product immaturity. FM2 operational (0.35-0.48): zero AI/ML experience + no managed services tier. FM3 regulatory (0.20-0.32): dual governance absence on payments data.</div>
+    <span class="cta" onclick="drillTo('product_risk_projection')">Explore Fault Tree ›</span>
+  </div>
+
+  <div class="impact-card">
+    <div class="ic-tag">Reversibility — Exit Optionality</div>
+    <div class="ic-headline">Exit window closes after month 6-9</div>
+    <div class="ic-body">Agent-generated pipeline logic replaces human-readable scripts. By month 9, reverting costs more than a year's license. The fine-tuned model's learned patterns are NovaBridge's asset, not BradCorp's. No human-readable export provision in current contract terms.</div>
+    <span class="cta" onclick="drillTo('reversibility_projection')">Explore Exit Analysis ›</span>
+  </div>
+
+  <div class="subhead">What This Means for NovaBridge</div>
+  <p>This is not a finding that BradCorp is a bad customer. It is a finding that <strong>the proposed offering configuration is wrong for this environment</strong>. With three specific changes, BradCorp moves from NovaBridge's worst-performing prospect segment to a viable deployment:</p>
+  <p><strong>1. Scope reduction:</strong> Deploy the agent on DataFlow-managed pipelines only. Exclude the undocumented SAP-payments Airflow scripts. This eliminates F1 (training collision), F4 (unobservable pipeline), and reduces FM1 from 0.40-0.55 to 0.15-0.25.</p>
+  <p><strong>2. Managed services addition:</strong> Offer a managed agent operations tier for BradCorp (the tier that 60% of your low-AI-experience deployments need but that does not yet exist). This is a product gap, not a deal-specific accommodation. Building it serves this deal and the 60% of your selling surface with the same profile.</p>
+  <p><strong>3. Documentation prerequisite:</strong> Require BradCorp to document the SAP-payments pipeline before any agent scope extension. This protects both parties and creates a services engagement that generates revenue while de-risking the deployment.</p>
+
+  <!-- Offering Telemetry Section -->
+  <div class="telemetry-section">
+    <div class="telemetry-badge">Offering Telemetry — Population Intelligence</div>
+    <div class="telemetry-title">What Your Selling Surface Shows</div>
+    <p style="font-size: 12.5px; color: var(--mid-gray); margin-bottom: 16px;">Across NovaBridge's 34 Agentic DataOps engagements (8 production + 26 pipeline/evaluated), these patterns emerge. BradCorp's profile is highlighted against the population.</p>
+
+    <div>
+      <div class="telemetry-stat"><div class="telemetry-stat-value">34%</div><div class="telemetry-stat-label">Escalation rate (undocumented pipelines)</div></div>
+      <div class="telemetry-stat"><div class="telemetry-stat-value">55%</div><div class="telemetry-stat-label">Support escalation (zero AI/ML teams)</div></div>
+      <div class="telemetry-stat"><div class="telemetry-stat-value">2.3x</div><div class="telemetry-stat-label">Avg timeline overrun (undocumented)</div></div>
+      <div class="telemetry-stat"><div class="telemetry-stat-value">8%</div><div class="telemetry-stat-label">BradCorp close probability (this segment)</div></div>
+    </div>
+
+    <div class="telemetry-insight">
+      <div class="telemetry-insight-label">Segment Finding</div>
+      <div class="telemetry-insight-text">BradCorp matches the profile cluster (undocumented pipelines + zero AI/ML experience + small team) that produces the worst deployment outcomes. 3 of 34 engagements share this profile. Close rate in this segment: 8%. Escalation rate if closed: 67%. Your highest-conversion segment (documented pipelines + team with AI/ML experience + adequate capacity) closes at 42% with 8% escalation.</div>
+    </div>
+
+    <div class="telemetry-insight">
+      <div class="telemetry-insight-label">Offering Architecture Signal</div>
+      <div class="telemetry-insight-text">60% of engagements with zero-AI-experience teams require ongoing operational support exceeding standard CSM coverage. No managed agent operations tier exists. This is the most frequently recurring product gap across your selling surface. Building it would shift 21% of your prospect population from "likely escalation" to "manageable deployment."</div>
+    </div>
+
+    <div class="telemetry-insight">
+      <div class="telemetry-insight-label">Competitive Position</div>
+      <div class="telemetry-insight-text">In 11 head-to-head engagements against Informatica CLAIRE, NovaBridge wins on deployment speed for documented pipelines (68% win rate) but loses on enterprise compliance surface (18% win rate in regulated environments). BradCorp is a regulated environment (PCI-DSS, PSD2). The compliance gap is a structural disadvantage in this segment.</div>
+    </div>
+
+    <div class="telemetry-insight">
+      <div class="telemetry-insight-label">Dead Deal Taxonomy (Last Quarter)</div>
+      <div class="telemetry-insight-text">9 losses last quarter. Pattern 1 (4 deals): undocumented pipeline scope — 3 recoverable with scope reduction to DataFlow-managed pipelines only. Pattern 2 (3 deals): team capability gap — all recoverable with managed services tier (does not exist). Pattern 3 (2 deals): prospect genuinely wrong for the product. Correctly lost. <strong>6 of 9 losses were recoverable with offering changes you can make.</strong></div>
+    </div>
+  </div>
+
+  <p class="source-note" style="margin-top: 24px;">Rallyframe Consequence Assessment &nbsp;|&nbsp; VND-NOVABRIDGE-BRADCORP-20260601 &nbsp;|&nbsp; VENDOR-COMMISSIONED &nbsp;|&nbsp; SMVS: 0.32 &nbsp;|&nbsp; Generated June 2026</p>
+</div>
+
+<!-- ===== RIGHT PANE ===== -->
+<div class="pane pane-right" id="rightPane">
+  <div class="empty-state">
+    <div class="empty-state-icon">&#9776;</div>
+    <div class="empty-state-text">Click any finding, projection, or "Explore" button to see how that claim was constructed — the signals, operators, and computation chain behind it.</div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const NODES_NOVABRIDGE = {
+  "confirmed_scope": {
+    "name": "confirmed_scope",
+    "kind": "leaf_scope",
+    "kind_label": "leaf — confirmed engagement scope",
+    "client_label": "the scope we framed from your request",
+    "summary": "Vendor-Commissioned CGM. NovaBridge Agentic DataOps into BradCorp. Single path. 24-month horizon.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "Canonizer"
+      },
+      {
+        "label": "engagement_type",
+        "value": "VENDOR_COMMISSIONED_CGM"
+      },
+      {
+        "label": "commissioning_vendor",
+        "value": "NovaBridge Data Inc."
+      },
+      {
+        "label": "prospect",
+        "value": "BradCorp Inc. ($612M manufacturing, Grand Rapids MI)"
+      },
+      {
+        "label": "offering",
+        "value": "NovaBridge Agentic DataOps (extension to existing DataFlow deployment)"
+      },
+      {
+        "label": "planning_horizon_months",
+        "value": "24"
+      },
+      {
+        "label": "provenance_label",
+        "value": "VENDOR-COMMISSIONED"
+      },
+      {
+        "label": "signal_pools",
+        "value": "Private Vendor Signals (10) + Public ExoLib (7) + BradCorp EntEco subset (8)"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — engagement scope leaf. This engagement is commissioned by NovaBridge, not BradCorp. The provenance label is visible to both parties."
+  },
+  "reference_architecture": {
+    "name": "reference_architecture",
+    "kind": "leaf_vendor_private",
+    "kind_label": "leaf — vendor private signal (reference architecture)",
+    "client_label": "your proposed reference architecture",
+    "summary": "NovaBridge SE's proposed deployment: DataFlow extension, GPU node pool, agent scope on SAP-payments pipeline.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "vendor intake (NovaBridge SE submission)"
+      },
+      {
+        "label": "deployment_model",
+        "value": "Extension to existing DataFlow instance on BradCorp's GCP"
+      },
+      {
+        "label": "gpu_requirement",
+        "value": "Kubernetes GPU node pool (2x NVIDIA T4 minimum)"
+      },
+      {
+        "label": "agent_scope",
+        "value": "SAP-payments pipeline (currently Airflow-managed) + DataFlow-managed pipelines"
+      },
+      {
+        "label": "inference_hosting",
+        "value": "Customer-hosted (recommended for data residency)"
+      },
+      {
+        "label": "claimed_activation",
+        "value": "2 weeks"
+      },
+      {
+        "label": "claimed_full_deployment",
+        "value": "8 weeks"
+      },
+      {
+        "label": "claimed_team_requirement",
+        "value": "No additional headcount; existing DataFlow administrator"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — vendor private leaf. This is what the SE proposed. Compare against computed reality in the claim-vs-reality delta."
+  },
+  "product_maturity_private": {
+    "name": "product_maturity_private",
+    "kind": "leaf_vendor_private",
+    "kind_label": "leaf — vendor private signal (product maturity)",
+    "client_label": "your product's deployment track record",
+    "summary": "Agentic DataOps production reality: 8 customers, 4 months, 25% escalation rate. Diverges from SE playbook.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "vendor private data (NovaBridge internal)"
+      },
+      {
+        "label": "production_customers",
+        "value": "8 (GA declared Q1 2026)"
+      },
+      {
+        "label": "months_in_production",
+        "value": "4"
+      },
+      {
+        "label": "escalation_rate_overall",
+        "value": "25% (2 of 8 customers)"
+      },
+      {
+        "label": "escalation_type_1",
+        "value": "Silent record drop in agent-generated pipeline logic"
+      },
+      {
+        "label": "escalation_type_2",
+        "value": "Inference latency spikes under load"
+      },
+      {
+        "label": "actual_activation_documented_pipelines",
+        "value": "2.3 weeks (consistent with SE claim)"
+      },
+      {
+        "label": "actual_activation_undocumented_pipelines",
+        "value": "7.1 weeks (3.5x SE claim)"
+      },
+      {
+        "label": "escalation_rate_undocumented_pipelines",
+        "value": "40% within 90 days"
+      },
+      {
+        "label": "escalation_rate_zero_ai_experience_teams",
+        "value": "55% ongoing support escalation"
+      },
+      {
+        "label": "se_playbook_last_updated",
+        "value": "December 2025 (pre-GA; not updated with production data)"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — vendor private leaf. NovaBridge's own production data contradicts the SE playbook on two dimensions: deployment timeline for undocumented pipelines and escalation rate for zero-AI-experience teams."
+  },
+  "fde_capacity_private": {
+    "name": "fde_capacity_private",
+    "kind": "leaf_vendor_private",
+    "kind_label": "leaf — vendor private signal (services capacity)",
+    "client_label": "your field engineering capacity",
+    "summary": "NovaBridge NA FDE: 4 engineers, 6 concurrent deployment slots, 5 currently occupied.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "vendor private data (NovaBridge internal)"
+      },
+      {
+        "label": "fde_north_america",
+        "value": "4 engineers"
+      },
+      {
+        "label": "concurrent_capacity",
+        "value": "6 deployments"
+      },
+      {
+        "label": "currently_active",
+        "value": "5 of 6 slots occupied"
+      },
+      {
+        "label": "onboarding_duration",
+        "value": "6 weeks dedicated per customer"
+      },
+      {
+        "label": "managed_agent_ops_tier",
+        "value": "Does not exist. Gap identified in 60% of low-AI-experience deployments."
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — vendor private leaf. BradCorp would fill the last FDE slot. Any additional deal in the same window creates a resource conflict."
+  },
+  "model_dependency_private": {
+    "name": "model_dependency_private",
+    "kind": "leaf_vendor_private",
+    "kind_label": "leaf — vendor private signal (model dependency)",
+    "client_label": "your AI model infrastructure",
+    "summary": "Llama-derivative fine-tune. 3-person ML team. No portability. No fallback. No model card.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "vendor private data (NovaBridge internal)"
+      },
+      {
+        "label": "base_model",
+        "value": "Llama-derivative (open-weight)"
+      },
+      {
+        "label": "ml_team_size",
+        "value": "3 engineers (concentration risk)"
+      },
+      {
+        "label": "update_cycle",
+        "value": "Every 4 months; 3.5 weeks re-fine-tuning per update"
+      },
+      {
+        "label": "portability",
+        "value": "LOW — architecture-specific optimizations not portable"
+      },
+      {
+        "label": "fallback_plan",
+        "value": "NONE — no alternative if base model licensing changes"
+      },
+      {
+        "label": "model_card",
+        "value": "Not published"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — vendor private leaf. The fine-tuned model that learns BradCorp's data patterns is NovaBridge's asset, not BradCorp's. Not portable on contract termination."
+  },
+  "novabridge_vendor_record": {
+    "name": "novabridge_vendor_record",
+    "kind": "leaf_external",
+    "kind_label": "leaf — external signal cluster (NovaBridge Data Inc.)",
+    "client_label": "the vendor record on NovaBridge",
+    "summary": "ExoLib Vendor Subject: NovaBridge Data Inc. Private, Series D, $68M ARR, growth decelerating.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the external-data connector (397-source inventory)"
+      },
+      {
+        "label": "revenue_arr",
+        "value": "$68M (FY2025). Source: industry estimate. ESTIMATED MEDIUM."
+      },
+      {
+        "label": "growth_yoy",
+        "value": "22%. Trajectory: DECELERATING (52%→38%→22%). Source: PitchBook."
+      },
+      {
+        "label": "funding",
+        "value": "Series D ($62M, Q1 2024, ~$480M post). Source: Crunchbase."
+      },
+      {
+        "label": "employees",
+        "value": "~380 (down from ~440). One reduction Q1 2024."
+      },
+      {
+        "label": "financial_stress",
+        "value": "MODERATE — decelerating growth, one layoff, new-product dependency."
+      },
+      {
+        "label": "agentic_dataops_customers",
+        "value": "8 in production. 1 in manufacturing."
+      },
+      {
+        "label": "manufacturing_vertical_share",
+        "value": "18% of DataFlow customer base."
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — ExoLib leaf. NovaBridge is private; financial signals carry ESTIMATED provenance. Growth deceleration pattern is the primary trajectory concern."
+  },
+  "novabridge_compliance_record": {
+    "name": "novabridge_compliance_record",
+    "kind": "leaf_external",
+    "kind_label": "leaf — external signal cluster (NovaBridge compliance)",
+    "client_label": "NovaBridge's compliance posture",
+    "summary": "SOC2 inherited from DataFlow. No AI-specific certifications. No model card. No EU AI Act assessment.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the external-data connector"
+      },
+      {
+        "label": "soc2_type_ii",
+        "value": "YES (DataFlow platform). Annual audit current."
+      },
+      {
+        "label": "agentic_dataops_soc2_scope",
+        "value": "INHERITED — no independent audit of AI components."
+      },
+      {
+        "label": "ai_specific_certification",
+        "value": "NONE (no ISO 42001, no NIST AI RMF)"
+      },
+      {
+        "label": "eu_ai_act_assessment",
+        "value": "NOT STARTED"
+      },
+      {
+        "label": "model_card",
+        "value": "NOT PUBLISHED"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — ExoLib leaf. The AI compliance gap is NovaBridge's half of the dual governance absence finding."
+  },
+  "agentic_dataops_category": {
+    "name": "agentic_dataops_category",
+    "kind": "leaf_external",
+    "kind_label": "leaf — external signal cluster (agentic DataOps category)",
+    "client_label": "the category maturity data",
+    "summary": "Early GA category. No dominant design. ~40 enterprise deployments industry-wide. 14-month capability half-life.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the external-data connector"
+      },
+      {
+        "label": "maturity_stage",
+        "value": "EARLY_GA"
+      },
+      {
+        "label": "dominant_design",
+        "value": "FALSE — LLM-in-loop vs agent-orchestrated vs copilot patterns competing"
+      },
+      {
+        "label": "enterprise_deployments",
+        "value": "~40 industry-wide"
+      },
+      {
+        "label": "capability_halflife_estimate",
+        "value": "14 months"
+      },
+      {
+        "label": "paradigm_shifts_12mo",
+        "value": "2"
+      },
+      {
+        "label": "competitor_count",
+        "value": "5 (NovaBridge, Informatica CLAIRE, Databricks, Astronomer, DataRobot)"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — ExoLib Technology leaf. The category is too young for reliable reference-class calibration. All projections carry elevated uncertainty."
+  },
+  "talent_data_ai_record": {
+    "name": "talent_data_ai_record",
+    "kind": "leaf_external",
+    "kind_label": "leaf — external signal cluster (talent market)",
+    "client_label": "the talent market data for the required profile",
+    "summary": "Data-engineer-with-AI-experience profile. Grand Rapids: 35 practitioners, $165K P50, 134-day fill.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the external-data connector (Lightcast + BLS)"
+      },
+      {
+        "label": "required_profile",
+        "value": "Data engineer with AI/ML pipeline experience"
+      },
+      {
+        "label": "grand_rapids_practitioners",
+        "value": "35"
+      },
+      {
+        "label": "candidates_per_req",
+        "value": "0.6 (structurally constrained)"
+      },
+      {
+        "label": "time_to_fill_days",
+        "value": "134 (4.5 months)"
+      },
+      {
+        "label": "p50_total_comp_grand_rapids",
+        "value": "$165,000"
+      },
+      {
+        "label": "bradcorp_senior_comp",
+        "value": "$150,000 (below P25 for required profile)"
+      },
+      {
+        "label": "comp_gap",
+        "value": "25% below national P50 ($195K)"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — ExoLib Talent leaf. Lightcast data EMPIRICAL. The talent pool constraint is structural, not cyclical."
+  },
+  "bradcorp_team": {
+    "name": "bradcorp_team",
+    "kind": "leaf_enteco",
+    "kind_label": "leaf — prospect enterprise signal (team)",
+    "client_label": "BradCorp's team profile",
+    "summary": "3 engineers. Zero AI/ML production experience. 92% utilized. Marco is sole SAP-payments knowledge holder.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the enterprise-intake path (Doorman)"
+      },
+      {
+        "label": "team_size",
+        "value": "3 (1 senior, 1 mid, 1 junior)"
+      },
+      {
+        "label": "ai_ml_experience",
+        "value": "ZERO — no production LLM, agent, or ML deployment experience"
+      },
+      {
+        "label": "utilization",
+        "value": "92% — consumed by current PayStream integration support"
+      },
+      {
+        "label": "available_capacity",
+        "value": "1.6 FTE (realistic ceiling)"
+      },
+      {
+        "label": "concentration_risk",
+        "value": "CRITICAL — Marco holds sole SAP-payments pipeline knowledge"
+      },
+      {
+        "label": "documentation",
+        "value": "SAP-payments pipeline UNDOCUMENTED"
+      },
+      {
+        "label": "compensation_senior",
+        "value": "$150K (below P25 for required AI profile)"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — EntEco leaf. NovaBridge's CSM knows Marco but does not know about the zero AI/ML experience, the 92% utilization, or the compensation gap."
+  },
+  "bradcorp_paystream": {
+    "name": "bradcorp_paystream",
+    "kind": "leaf_enteco",
+    "kind_label": "leaf — prospect enterprise signal (vendor relationship)",
+    "client_label": "BradCorp's PayStream AG status",
+    "summary": "PayStream AG contract non-renewing Q3 2026. 3 SLA breaches. 12x escalation time increase. NovaBridge does not know this.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the enterprise-intake path (Doorman)"
+      },
+      {
+        "label": "status",
+        "value": "CONTRACT_NON_RENEWING"
+      },
+      {
+        "label": "exit_date",
+        "value": "Q3 2026"
+      },
+      {
+        "label": "sla_breaches_12mo",
+        "value": "3"
+      },
+      {
+        "label": "escalation_time_increase",
+        "value": "12x"
+      },
+      {
+        "label": "compliance_mediation",
+        "value": "PCI-DSS, PSD2, OFAC/AML screening ALL mediated by PayStream"
+      },
+      {
+        "label": "novabridge_visibility",
+        "value": "ABSENT — NovaBridge does not know about the non-renewal"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — EntEco leaf. This is the single most consequential signal NovaBridge cannot see. The PayStream exit changes the data architecture the agent will be trained on."
+  },
+  "bradcorp_governance": {
+    "name": "bradcorp_governance",
+    "kind": "leaf_enteco",
+    "kind_label": "leaf — prospect enterprise signal (governance)",
+    "client_label": "BradCorp's AI governance state",
+    "summary": "No AI governance framework. No CISO. No model registry. No bias testing. Security gate formal but unenforced.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the enterprise-intake path (Doorman)"
+      },
+      {
+        "label": "ai_governance_framework",
+        "value": "NONE"
+      },
+      {
+        "label": "ai_policy",
+        "value": "NONE — no draft, no working group"
+      },
+      {
+        "label": "model_registry",
+        "value": "FALSE"
+      },
+      {
+        "label": "ciso_exists",
+        "value": "FALSE — security through VP IT to COO"
+      },
+      {
+        "label": "security_gate",
+        "value": "FORMAL_UNENFORCED — engineering bypasses"
+      },
+      {
+        "label": "novabridge_visibility",
+        "value": "ABSENT — NovaBridge completed lightweight security questionnaire at sale, not full assessment"
+      }
+    ],
+    "depends_on": [],
+    "end_of_chain": true,
+    "end_of_chain_text": "END OF CHAIN — EntEco leaf. BradCorp's half of the dual governance absence. Neither party will raise the AI compliance question because neither has the organizational structure to do so."
+  },
+  "amplification_output": {
+    "name": "amplification_output",
+    "kind": "operator_output",
+    "kind_label": "operator output — multiplicative interaction effects",
+    "client_label": "how signals from your offering and BradCorp's environment amplify each other",
+    "summary": "Four amplification pairs. Composite factor: 1.9-2.6x. Dominant pair: team capability gap × reference architecture scope.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the interaction operator (cross-pool signal composition)"
+      },
+      {
+        "label": "interaction_type",
+        "value": "AMPLIFICATION"
+      },
+      {
+        "label": "pair_1",
+        "value": "Team capability (0 AI/ML) × agent scope (SAP-payments pipeline). Factor: 2.1-2.8x."
+      },
+      {
+        "label": "pair_2",
+        "value": "Undocumented pipeline × product escalation rate (40% for undocumented). Factor: 1.8-2.4x."
+      },
+      {
+        "label": "pair_3",
+        "value": "Dual governance absence (BradCorp + NovaBridge). Factor: 1.5-2.0x."
+      },
+      {
+        "label": "pair_4",
+        "value": "Marco SPOF × FDE capacity saturation. Factor: 1.4-1.7x."
+      },
+      {
+        "label": "composite_factor",
+        "value": "1.9-2.6x across the engagement"
+      },
+      {
+        "label": "confidence",
+        "value": "0.55 (deterministic computation; input confidence varies)"
+      }
+    ],
+    "depends_on": [
+      "reference_architecture",
+      "product_maturity_private",
+      "bradcorp_team",
+      "bradcorp_governance",
+      "fde_capacity_private",
+      "novabridge_compliance_record"
+    ]
+  },
+  "cascade_output": {
+    "name": "cascade_output",
+    "kind": "operator_output",
+    "kind_label": "operator output — sequential failure propagation",
+    "client_label": "the cascading risk chains we identified",
+    "summary": "Three cascade chains. Chain 1 (CRITICAL): PayStream exit → data architecture change → agent training invalidation.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the cascade operator (cross-pool signal composition)"
+      },
+      {
+        "label": "interaction_type",
+        "value": "CASCADE"
+      },
+      {
+        "label": "chain_1_critical",
+        "value": "PayStream exits Q3 2026 → payments data architecture changes → agent training data invalidated → deployment value destroyed. Propagation: 0.85-0.95."
+      },
+      {
+        "label": "chain_2_high",
+        "value": "Marco departure (below-market comp, sole knowledge) → SAP-payments knowledge loss → agent cannot learn from unobservable pipeline → deployment stalls. Propagation: 0.35-0.50 × 0.90."
+      },
+      {
+        "label": "chain_3_moderate",
+        "value": "Product failure mode (silent record drop) → occurs on PCI-DSS Level 2 data → regulatory incident. Propagation: 0.25 × 0.80."
+      },
+      {
+        "label": "confidence",
+        "value": "0.48 (HOUDINI-estimated chain identification and propagation)"
+      }
+    ],
+    "depends_on": [
+      "bradcorp_paystream",
+      "bradcorp_team",
+      "product_maturity_private",
+      "reference_architecture"
+    ]
+  },
+  "ownership_burden_projection": {
+    "name": "ownership_burden_projection",
+    "kind": "projection",
+    "kind_label": "projection — cumulative cost over 24-month horizon",
+    "client_label": "how we projected total cost of this deployment",
+    "summary": "C(24) = $720K-$1.08M total ownership burden. NovaBridge SE implies ~$460K (license only). Computed burden: 1.6-2.3x the SE's implied cost.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the projection-execution path, binding the ownership-burden operator to the lifecycle-integration method"
+      },
+      {
+        "label": "method",
+        "value": "lifecycle cost integration. C(t) = ∫ [license(s) + infra(s) + labor(s) + remediation(s) + retraining(s)] ds"
+      },
+      {
+        "label": "method_status",
+        "value": "HOUDINI-mediated (LLM-substituted at demo)"
+      },
+      {
+        "label": "output_total_24mo",
+        "value": "C(24) = $720K–$1.08M"
+      },
+      {
+        "label": "se_implied_cost",
+        "value": "~$460K (license only: $230K/yr × 2)"
+      },
+      {
+        "label": "cost_gap",
+        "value": "1.6–2.3x the SE's implied cost (56–135% higher)"
+      },
+      {
+        "label": "dominant_driver",
+        "value": "Integration labor and remediation costs from undocumented pipeline + team capability gap"
+      },
+      {
+        "label": "mitigation_1",
+        "value": "NovaBridge offers managed agent operations tier (does not yet exist)"
+      },
+      {
+        "label": "mitigation_2",
+        "value": "BradCorp documents SAP-payments pipeline before deployment"
+      },
+      {
+        "label": "mitigation_3",
+        "value": "Scope agent to DataFlow-managed pipelines only; exclude undocumented Airflow scripts"
+      }
+    ],
+    "depends_on": [
+      "amplification_output",
+      "cascade_output",
+      "reference_architecture",
+      "product_maturity_private",
+      "fde_capacity_private",
+      "bradcorp_team",
+      "bradcorp_paystream",
+      "novabridge_vendor_record"
+    ]
+  },
+  "capability_halflife_projection": {
+    "name": "capability_halflife_projection",
+    "kind": "projection",
+    "kind_label": "projection — Weibull survival for deployed capability",
+    "client_label": "how we computed the capability survival curve",
+    "summary": "t₀.₅ = 11-15 months. S(24) = 0.12-0.22. The deployed capability has ~50% probability of being materially challenged within 11-15 months.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the projection-execution path, binding the capability-half-life operator to the Weibull method"
+      },
+      {
+        "label": "method",
+        "value": "Weibull survival. S(t) = exp(-(t/η)^β). β < 1 (infant mortality class; early-stage frontier technology)."
+      },
+      {
+        "label": "method_status",
+        "value": "COMPUTED (T2 Weibull is deterministic given parameters)"
+      },
+      {
+        "label": "half_life",
+        "value": "t₀.₅ = 11–15 months"
+      },
+      {
+        "label": "survival_24mo",
+        "value": "S(24) = 0.12–0.22"
+      },
+      {
+        "label": "dominant_driver",
+        "value": "Category volatility (2 paradigm shifts/12mo) + NovaBridge model update cycle (4mo) + BradCorp team cannot independently absorb breaking changes"
+      },
+      {
+        "label": "calibration",
+        "value": "RefLib FRAMEWORK_CAPABILITY_HALFLIFE; agentic_dataops category volatility data"
+      }
+    ],
+    "depends_on": [
+      "agentic_dataops_category",
+      "model_dependency_private",
+      "novabridge_vendor_record",
+      "bradcorp_team"
+    ]
+  },
+  "product_risk_projection": {
+    "name": "product_risk_projection",
+    "kind": "projection",
+    "kind_label": "projection — PRA fault tree",
+    "client_label": "how we decomposed the failure probability",
+    "summary": "P(value delivery at 24 months) = 0.10-0.18. Five failure modes; FM1 (technical delivery) dominant at 0.40-0.55.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the projection-execution path, binding the product-risk operator to the PRA fault-tree method"
+      },
+      {
+        "label": "method",
+        "value": "P_failure(t) = 1 - ∏(1 - P_i(t)). Five failure modes with declared correlation structure."
+      },
+      {
+        "label": "method_status",
+        "value": "HOUDINI-mediated"
+      },
+      {
+        "label": "FM1_technical_delivery",
+        "value": "P = 0.40–0.55 (undocumented pipeline + product immaturity)"
+      },
+      {
+        "label": "FM2_operational",
+        "value": "P = 0.35–0.48 (zero AI/ML experience + no managed ops tier)"
+      },
+      {
+        "label": "FM3_regulatory",
+        "value": "P = 0.20–0.32 (dual governance absence on payments AI)"
+      },
+      {
+        "label": "FM4_obsolescence",
+        "value": "P = 0.38–0.52 (from capability half-life: category volatility + model dependency)"
+      },
+      {
+        "label": "FM5_vendor_ecosystem",
+        "value": "P = 0.12–0.20 (NovaBridge growth deceleration + ML team concentration)"
+      },
+      {
+        "label": "p_value_delivery_24mo",
+        "value": "0.10–0.18"
+      },
+      {
+        "label": "dominant_fm",
+        "value": "FM1 technical delivery failure"
+      },
+      {
+        "label": "correlations",
+        "value": "FM1↔FM2 (team capability); FM3↔FM1 (technical failure on payments data = regulatory); FM4↔FM5 (vendor pressure → product instability)"
+      }
+    ],
+    "depends_on": [
+      "cascade_output",
+      "capability_halflife_projection",
+      "product_maturity_private",
+      "novabridge_compliance_record",
+      "bradcorp_team",
+      "bradcorp_governance",
+      "bradcorp_paystream"
+    ]
+  },
+  "reversibility_projection": {
+    "name": "reversibility_projection",
+    "kind": "projection",
+    "kind_label": "projection — real-options exit valuation",
+    "client_label": "how we assessed exit optionality",
+    "summary": "Exit window effectively closes after month 6-9. Agent-generated pipeline logic is not human-readable and not portable.",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the projection-execution path, binding the reversibility operator to the real-options method"
+      },
+      {
+        "label": "method",
+        "value": "Real-options valuation. V_option(t) declining as agent replaces human-readable pipeline logic."
+      },
+      {
+        "label": "method_status",
+        "value": "HOUDINI-mediated"
+      },
+      {
+        "label": "v_option_0",
+        "value": "Moderate (before deployment, BradCorp can simply not deploy)"
+      },
+      {
+        "label": "t_critical",
+        "value": "6–9 months (after which exit cost exceeds annual license)"
+      },
+      {
+        "label": "switching_cost_month_6",
+        "value": ">$180K"
+      },
+      {
+        "label": "switching_cost_month_12",
+        "value": ">$400K"
+      },
+      {
+        "label": "dominant_factor",
+        "value": "Agent-generated pipeline logic is not human-readable and not portable"
+      },
+      {
+        "label": "mitigation",
+        "value": "Contractual requirement for human-readable pipeline export (NovaBridge does not currently offer this)"
+      }
+    ],
+    "depends_on": [
+      "capability_halflife_projection",
+      "model_dependency_private",
+      "bradcorp_team"
+    ]
+  },
+  "finding_F1": {
+    "name": "finding_F1",
+    "kind": "finding",
+    "kind_label": "finding — critical",
+    "client_label": "the agent training vs. PayStream exit finding in your assessment",
+    "summary": "CRITICAL: F1 — agent training vs. PayStream exit",
+    "finding_text": "NovaBridge's agent trains on BradCorp's current pipeline patterns. PayStream AG exits Q3 2026, changing the data architecture. Agent training data collected now will be invalidated within months of deployment. The deployment timeline places training completion at approximately the same time PayStream exits. Neither party sees this alone.",
+    "finding_label": "F1 — agent training vs. PayStream exit",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "Pitchman (structural rendering from cross-signal composition)"
+      },
+      {
+        "label": "severity",
+        "value": "CRITICAL"
+      },
+      {
+        "label": "signal_pools_required",
+        "value": "This finding requires signals from multiple pools. No single pool produces it."
+      }
+    ],
+    "depends_on": [
+      "cascade_output",
+      "reference_architecture",
+      "bradcorp_paystream",
+      "product_maturity_private"
+    ]
+  },
+  "finding_F2": {
+    "name": "finding_F2",
+    "kind": "finding",
+    "kind_label": "finding — critical",
+    "client_label": "the team capability vs. product requirements finding in your assessment",
+    "summary": "CRITICAL: F2 — team capability vs. product requirements",
+    "finding_text": "NovaBridge's SE claims no additional headcount. NovaBridge's own production data shows 55% escalation rate in teams with zero AI/ML experience. BradCorp's team has zero AI/ML experience and is at 92% utilization. The talent market in Grand Rapids cannot supply the required profile (35 practitioners, 134-day fill, 25% comp gap).",
+    "finding_label": "F2 — team capability vs. product requirements",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "Pitchman (structural rendering from cross-signal composition)"
+      },
+      {
+        "label": "severity",
+        "value": "CRITICAL"
+      },
+      {
+        "label": "signal_pools_required",
+        "value": "This finding requires signals from multiple pools. No single pool produces it."
+      }
+    ],
+    "depends_on": [
+      "amplification_output",
+      "product_maturity_private",
+      "fde_capacity_private",
+      "bradcorp_team",
+      "talent_data_ai_record"
+    ]
+  },
+  "finding_F3": {
+    "name": "finding_F3",
+    "kind": "finding",
+    "kind_label": "finding — high",
+    "client_label": "the dual governance absence on payments AI finding in your assessment",
+    "summary": "HIGH: F3 — dual governance absence on payments AI",
+    "finding_text": "NovaBridge has no AI-specific compliance certifications. BradCorp has no AI governance framework and no CISO. Neither party will raise the compliance question. The proposed system will process PCI-DSS Level 2 payments data with AI-generated pipeline logic under the EU AI Act (high-risk classification). BradCorp's PCI compliance is mediated by PayStream, which is leaving.",
+    "finding_label": "F3 — dual governance absence on payments AI",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "Pitchman (structural rendering from cross-signal composition)"
+      },
+      {
+        "label": "severity",
+        "value": "HIGH"
+      },
+      {
+        "label": "signal_pools_required",
+        "value": "This finding requires signals from multiple pools. No single pool produces it."
+      }
+    ],
+    "depends_on": [
+      "novabridge_compliance_record",
+      "bradcorp_governance",
+      "bradcorp_paystream",
+      "agentic_dataops_category"
+    ]
+  },
+  "finding_F4": {
+    "name": "finding_F4",
+    "kind": "finding",
+    "kind_label": "finding — high",
+    "client_label": "the undocumented pipeline vs. agent trainability finding in your assessment",
+    "summary": "HIGH: F4 — undocumented pipeline vs. agent trainability",
+    "finding_text": "NovaBridge's agent learns from observable pipeline structure. BradCorp's SAP-payments pipeline is undocumented, with sole knowledge held by Marco. The agent cannot learn from a system that is not observable. NovaBridge's production data shows 40% escalation for undocumented pipeline deployments.",
+    "finding_label": "F4 — undocumented pipeline vs. agent trainability",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "Pitchman (structural rendering from cross-signal composition)"
+      },
+      {
+        "label": "severity",
+        "value": "HIGH"
+      },
+      {
+        "label": "signal_pools_required",
+        "value": "This finding requires signals from multiple pools. No single pool produces it."
+      }
+    ],
+    "depends_on": [
+      "product_maturity_private",
+      "reference_architecture",
+      "bradcorp_team"
+    ]
+  },
+  "finding_F5": {
+    "name": "finding_F5",
+    "kind": "finding",
+    "kind_label": "finding — moderate",
+    "client_label": "the FDE saturation vs. onboarding complexity finding in your assessment",
+    "summary": "MODERATE: F5 — FDE saturation vs. onboarding complexity",
+    "finding_text": "NovaBridge has 1 remaining FDE slot in North America. BradCorp's environment is more complex than typical. The 6-week onboarding window is likely insufficient. Sales pressure (need 7 more customers in 8 months) makes extended support unlikely.",
+    "finding_label": "F5 — FDE saturation vs. onboarding complexity",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "Pitchman (structural rendering from cross-signal composition)"
+      },
+      {
+        "label": "severity",
+        "value": "MODERATE"
+      },
+      {
+        "label": "signal_pools_required",
+        "value": "This finding requires signals from multiple pools. No single pool produces it."
+      }
+    ],
+    "depends_on": [
+      "fde_capacity_private",
+      "product_maturity_private",
+      "bradcorp_team"
+    ]
+  },
+  "finding_F6": {
+    "name": "finding_F6",
+    "kind": "finding",
+    "kind_label": "finding — moderate",
+    "client_label": "the vendor trajectory vs. product dependency finding in your assessment",
+    "summary": "MODERATE: F6 — vendor trajectory vs. product dependency",
+    "finding_text": "NovaBridge's core DataFlow product is decelerating toward commoditization. BradCorp would increase NovaBridge dependency from $85K to $230K/yr on a product maintained by 3 ML engineers at a vendor with 3 years of declining growth. Not imminent risk; 24-month trajectory concern.",
+    "finding_label": "F6 — vendor trajectory vs. product dependency",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "Pitchman (structural rendering from cross-signal composition)"
+      },
+      {
+        "label": "severity",
+        "value": "MODERATE"
+      },
+      {
+        "label": "signal_pools_required",
+        "value": "This finding requires signals from multiple pools. No single pool produces it."
+      }
+    ],
+    "depends_on": [
+      "novabridge_vendor_record",
+      "model_dependency_private"
+    ]
+  },
+  "claim_vs_reality": {
+    "name": "claim_vs_reality",
+    "kind": "projection",
+    "kind_label": "composition — vendor claim vs. computed reality",
+    "client_label": "the delta between your SE's proposal and computed consequence projection",
+    "summary": "Five deltas. Three CRITICAL (timeline, training stability, compliance). Two HIGH (team requirements, cost).",
+    "fields": [
+      {
+        "label": "produced by",
+        "value": "the composition-execution path (deterministic delta algorithm)"
+      },
+      {
+        "label": "delta_1_timeline",
+        "value": "SE claims 8 weeks. Computed: 18-22 weeks. Gap: 2.3-2.8x. CRITICAL."
+      },
+      {
+        "label": "delta_2_team",
+        "value": "SE claims no additional headcount. Computed: team cannot operate without managed services (does not exist) or hiring (134-day fill, 25% comp gap). CRITICAL."
+      },
+      {
+        "label": "delta_3_cost",
+        "value": "SE implies $460K/24mo. Computed: $720K-$1.08M. Gap: 56-135%. HIGH."
+      },
+      {
+        "label": "delta_4_training",
+        "value": "SE assumes stable data architecture. PayStream exit invalidates training data. CRITICAL."
+      },
+      {
+        "label": "delta_5_compliance",
+        "value": "SE proposal includes no AI governance requirements. PCI-DSS Level 2 data + AI + no governance = unaddressed regulatory exposure. HIGH."
+      }
+    ],
+    "depends_on": [
+      "reference_architecture",
+      "ownership_burden_projection",
+      "capability_halflife_projection",
+      "product_risk_projection",
+      "bradcorp_paystream",
+      "bradcorp_governance"
+    ]
+  }
+};
+
+let rightStack = [];
+
+function drillTo(target) {
+  if (!target || !NODES_NOVABRIDGE[target]) return;
+  rightStack = [target];
+  document.querySelectorAll('.cta').forEach(c => c.classList.remove('cta-active'));
+  const activeCta = document.querySelector(`.cta[onclick*="${target}"]`);
+  if (activeCta) activeCta.classList.add('cta-active');
+  renderRightPane();
+}
+
+function pushDrill(target) {
+  if (!target || !NODES_NOVABRIDGE[target]) return;
+  rightStack.push(target);
+  renderRightPane();
+}
+
+function popDrill() {
+  if (rightStack.length > 1) {
+    rightStack.pop();
+    renderRightPane();
+  }
+}
+
+function jumpTo(idx) {
+  rightStack = rightStack.slice(0, idx + 1);
+  renderRightPane();
+}
+
+function renderRightPane() {
+  const pane = document.getElementById('rightPane');
+  if (rightStack.length === 0) {
+    pane.innerHTML = '<div class="empty-state"><div class="empty-state-icon">&#9776;</div><div class="empty-state-text">Click any finding, projection, or "Explore" button to see how that claim was constructed.</div></div>';
+    return;
+  }
+
+  const currentId = rightStack[rightStack.length - 1];
+  const node = NODES_NOVABRIDGE[currentId];
+  if (!node) return;
+
+  let kindClass = '';
+  if (node.kind === 'leaf_vendor_private') kindClass = 'kind-pvs';
+  else if (node.kind === 'leaf_external' || node.kind === 'leaf_reference') kindClass = 'kind-exo';
+  else if (node.kind === 'leaf_enteco') kindClass = 'kind-ent';
+  else if (node.kind === 'finding') kindClass = 'kind-finding';
+  else if (node.kind === 'projection') kindClass = 'kind-projection';
+  else if (node.kind === 'operator_output') kindClass = 'kind-operator';
+
+  let html = '';
+
+  // Breadcrumb
+  if (rightStack.length > 1) {
+    html += '<div class="right-back" onclick="popDrill()">← Back</div>';
+    html += '<div class="right-breadcrumb">';
+    rightStack.forEach((id, idx) => {
+      const n = NODES_NOVABRIDGE[id];
+      if (idx > 0) html += ' › ';
+      html += `<span onclick="jumpTo(${idx})">${n ? n.name : id}</span>`;
+    });
+    html += '</div>';
+  }
+
+  html += `<div class="right-card ${kindClass}">`;
+  html += `<div class="right-card-kind">${node.kind_label || node.kind}</div>`;
+  html += `<div class="right-card-name">${node.client_label || node.name}</div>`;
+  html += `<div class="right-card-summary">${node.summary || ''}</div>`;
+
+  if (node.finding_text) {
+    html += `<div class="right-card-finding">${node.finding_text}</div>`;
+  }
+
+  if (node.fields) {
+    node.fields.forEach(f => {
+      html += `<div class="right-field"><div class="right-field-label">${f.label}</div><div class="right-field-value">${f.value}</div></div>`;
+    });
+  }
+
+  if (node.depends_on && node.depends_on.length > 0) {
+    html += '<div style="margin-top: 14px; font-size: 10px; font-weight: 700; color: var(--light-gray); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;">Depends On</div>';
+    node.depends_on.forEach(depId => {
+      const depNode = NODES_NOVABRIDGE[depId];
+      const depLabel = depNode ? (depNode.client_label || depNode.name) : depId;
+      html += `<div class="right-dep" onclick="pushDrill('${depId}')">${depLabel} ›</div>`;
+    });
+  }
+
+  if (node.end_of_chain) {
+    html += `<div class="right-eoc">${node.end_of_chain_text || 'END OF CHAIN'}</div>`;
+  }
+
+  html += '</div>';
+  pane.innerHTML = html;
+}
+</script>
+</body>
+</html>
